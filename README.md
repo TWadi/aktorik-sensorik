@@ -13,7 +13,7 @@ Deutsch und Englisch, ohne Anmeldung, ohne Tracking.*
 
 23 sheets in two parts are planned, each with at least one animation and a quick check.
 
-**Status:** A01–A07 and S02 are finished and reviewed. A08, A09 and S03 are drafts. The other sheets
+**Status:** A01–A09 and S02 are finished and reviewed. S03 is a draft. The other sheets
 are still being drawn; the site says so when you open one.
 
 | Part A · Aktorik (actuators) | Part S · Sensorik (sensors) |
