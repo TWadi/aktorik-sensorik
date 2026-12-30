@@ -1,6 +1,6 @@
 // Smoke test for every animation of every chapter that exists: build it, run frames, move every
 // control to its extremes, press every button, and make sure nothing throws and no NaN reaches
-// the canvas or the readout. Run one chapter only with: CHAPTERS=a04 node --test tests/
+// the canvas or the readout. Run one chapter only with: CHAPTERS=a04 node --test tests/*.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

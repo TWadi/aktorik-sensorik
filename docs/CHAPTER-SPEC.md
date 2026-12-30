@@ -119,8 +119,8 @@ Also exported: `Trace` (scrolling plots), `clamp`, `lerp`, `niceTicks`.
 ## Checks before you say "done"
 
 ```
-CHAPTERS=a05 node --test tests/     # your sheet: content rules + animation smoke test + physics
-node --test tests/                  # everything
+CHAPTERS=a05 node --test tests/*.test.js     # your sheet: content rules + animation smoke test + physics
+node --test tests/*.test.js                  # everything
 ```
 
 The smoke test builds each animation without a browser, moves every control to both ends, presses

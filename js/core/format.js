@@ -89,7 +89,7 @@ function mathInner(src) {
 
 function mathRuns(src) {
   return runs(src).map((r) => {
-    const body = italics(esc(r.t));
+    const body = italics(esc(r.t)).replace(/·/g, '<span class="mdot">·</span>');
     if (r.sub) return `<sub>${body}</sub>`;
     if (r.sup) return `<sup>${body}</sup>`;
     return body;

@@ -7,6 +7,6 @@
   "license": "MIT",
   "scripts": {
     "start": "node tools/serve.mjs 8770",
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.js"
   }
 }

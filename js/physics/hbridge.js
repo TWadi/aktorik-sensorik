@@ -35,8 +35,9 @@ const sign = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
  * Classify a switch pattern.
  * Each side is 'H' (high switch on), 'L' (low switch on), 'Z' (both off) or 'X' (both on).
  * @param {{LH: boolean, RH: boolean, LL: boolean, RL: boolean}} sw
- * @returns {{mode: 'forward'|'reverse'|'brake'|'off'|'shoot', left: string, right: string,
+ * @returns {{mode: 'forward'|'reverse'|'brake'|'off'|'single'|'shoot', left: string, right: string,
  *            legs: {left: string, right: string}}}
+ *   'single': exactly one switch is on, the current can only circulate through it and a diode.
  *   `legs` is what the motor effectively sees: a shoot-through is locked out (both sides open).
  */
 export function bridgeState(sw) {
@@ -46,11 +47,16 @@ export function bridgeState(sw) {
   else if (left === 'H' && right === 'L') mode = 'forward';
   else if (left === 'L' && right === 'H') mode = 'reverse';
   else if (left !== 'Z' && left === right) mode = 'brake';
+  else if (left !== right) mode = 'single';
   return { mode, left, right, legs: mode === 'shoot' ? OPEN : { left, right } };
 }
 
-/** The two sides ('H' | 'L' | 'Z') of a named state. Unknown names and 'shoot' give an open bridge. */
+/**
+ * The two sides ('H' | 'L' | 'Z') of a named state. A { left, right } object is passed through.
+ * Names without a fixed pattern ('shoot', 'single', unknown) give an open bridge.
+ */
 export function legsOf(mode) {
+  if (mode && typeof mode === 'object') return mode;
   return PRESETS[mode] ? bridgeState(PRESETS[mode]).legs : OPEN;
 }
 
@@ -89,12 +95,14 @@ export function bridgePath(legs, dir, cfg = EXAMPLE_BRIDGE) {
  * Which way does the current flow, and through which path?
  * A flowing current keeps its direction. At i = 0 a current only starts when the bridge voltage
  * beats the back-EMF in that direction; otherwise the diodes block and the motor coasts.
+ * Two closed switches always form a path, even at the instant when nothing pushes a current.
  * @param {number} emf back-EMF k_e·ω in V
- * @returns {{dir: number, path: object|null}} dir = 0 and path = null while nothing conducts
+ * @returns {{dir: number, path: object|null}} path = null while the diodes block
  */
 export function conduction(legs, i, emf, cfg = EXAMPLE_BRIDGE) {
   if (Math.abs(i) > 1e-9) return { dir: sign(i), path: bridgePath(legs, sign(i), cfg) };
   const plus = bridgePath(legs, 1, cfg);
+  if (!plus.dirDependent) return { dir: sign(plus.V0 - emf), path: plus };
   if (plus.V0 - emf > 0) return { dir: 1, path: plus };
   const minus = bridgePath(legs, -1, cfg);
   if (minus.V0 - emf < 0) return { dir: -1, path: minus };
@@ -102,7 +110,7 @@ export function conduction(legs, i, emf, cfg = EXAMPLE_BRIDGE) {
 }
 
 /**
- * Voltage across the motor terminals in one of the named states.
+ * Voltage across the motor terminals in one of the named states (or for a { left, right } pattern).
  *   forward:  U_H − (2·R_DS,on + R_Shunt)·i          reverse: −U_H − (2·R_DS,on + R_Shunt)·i
  *   brake:    −2·R_DS,on·i
  *   off:      −(U_H + 2·U_D) − R_Shunt·i  while i > 0 (two diodes feed the supply), mirrored for i < 0;
@@ -182,6 +190,18 @@ export function hysteresisSwitch(on, i, iSet, band) {
   return on;
 }
 
+/**
+ * What a meter would show under two-point control: mean current and switching frequency of the
+ * last complete cycle. When no switching has happened for much longer than one cycle (the supply
+ * can no longer reach the upper limit), the present current and 0 Hz.
+ * @param {{i: number, tCycle?: number, period?: number, iMean?: number}} s
+ * @returns {{iMean: number, f: number}} A and Hz
+ */
+export function hysteresisMeter(s) {
+  if (!(s.period > 0) || s.tCycle > 3 * s.period) return { iMean: s.i, f: 0 };
+  return { iMean: s.iMean, f: 1 / s.period };
+}
+
 const MAX_SUB = 20e-6; // s, longest piece between two looks at the comparator
 const MIN_BAND = 1e-3; // A, keeps the number of switching events per call finite
 
@@ -190,21 +210,23 @@ const MIN_BAND = 1e-3; // A, keeps the number of switching events per call finit
  * the step are located, so the current turns exactly at the band limits.
  * On = forward path (T_LH + T_RL), off = all switches open (diode path).
  * @param {{i: number, w: number, phi: number, on?: boolean, tCycle?: number, qCycle?: number,
- *          period?: number, iMean?: number}} state
+ *          whole?: boolean, period?: number, iMean?: number}} state
  * @param {{iSet: number, band: number, Ml?: number, passiveLoad?: boolean}} input
  *   passiveLoad: the load is a brake. It can stop the rotor but not turn it backwards.
  * @param {{corners?: boolean}} [opts] collect the turning points [time since step start, i, on]
- * @returns {object} new state { i, w, phi, on, tCycle, qCycle, period, iMean } plus the statistics
+ * @returns {object} new state { i, w, phi, on, tCycle, qCycle, whole, period, iMean } plus the statistics
  *   of this step { iMin, iMax, duty, switchOns, corners }. period and iMean describe the last
- *   complete switching cycle (0 and the present current before the first one).
+ *   complete switching cycle (0 and the present current before the first one). A cycle counts only
+ *   when it started at the lower limit (`whole`), so the first rise from zero does not distort them.
  */
 export function stepHysteresis(state, input, p, cfg, dt, opts = {}) {
   let s = { i: state.i, w: state.w, phi: state.phi };
   let on = Boolean(state.on);
   let tCycle = state.tCycle || 0, qCycle = state.qCycle || 0;
+  let whole = Boolean(state.whole);
   let period = state.period || 0, iMean = state.iMean ?? state.i;
   const stats = { iMin: s.i, iMax: s.i, duty: on ? 1 : 0, switchOns: 0, corners: [] };
-  const done = () => ({ ...s, on, tCycle, qCycle, period, iMean, ...stats });
+  const done = () => ({ ...s, on, tCycle, qCycle, whole, period, iMean, ...stats });
   if (!(dt > 0)) return done();
 
   const band = Math.max(input.band, MIN_BAND);
@@ -220,8 +242,8 @@ export function stepHysteresis(state, input, p, cfg, dt, opts = {}) {
       if (opts.corners) stats.corners.push([dt - left, s.i, on]);
       if (on) {
         stats.switchOns += 1;
-        if (tCycle > 0) { period = tCycle; iMean = qCycle / tCycle; }
-        tCycle = 0; qCycle = 0;
+        if (whole && tCycle > 0) { period = tCycle; iMean = qCycle / tCycle; }
+        tCycle = 0; qCycle = 0; whole = s.i >= lower - 1e-9;
       }
     }
     const path = bridgePath(on ? legsOn : legsOff, s.i < 0 ? -1 : 1, cfg);

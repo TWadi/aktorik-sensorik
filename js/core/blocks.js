@@ -127,13 +127,14 @@ export function renderBlocks(blocks, host, lang) {
       }
       case 'steps': {
         const ol = el('ol', 'steps');
-        list(b.items, lang).forEach((item) => ol.appendChild(el('li', '', fx(item))));
+        // one wrapper per item: the <li> is a grid, loose formula spans would become grid cells
+        list(b.items, lang).forEach((item) => ol.appendChild(el('li', '', `<div>${fx(item)}</div>`)));
         host.appendChild(ol);
         break;
       }
       case 'example': {
         const box = el('section', 'example');
-        box.appendChild(el('h3', 'kicker', `${tr(UI.example, lang)}${b.title ? ` · ${t(b.title)}` : ''}`));
+        box.appendChild(el('h3', 'kicker', `${tr(UI.example, lang)}${b.title ? ` · <span class="plain">${t(b.title)}</span>` : ''}`));
         if (b.given) {
           box.appendChild(el('p', 'ex-label', tr(UI.given, lang)));
           const ul = el('ul', 'ex-given');
