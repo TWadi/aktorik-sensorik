@@ -1,12 +1,10 @@
-// Motors beyond the brushed DC motor: BLDC with block commutation, stepper motor, piezo stack.
-// All functions are pure. A name ending in "Deg" is an angle in degrees; everything else is SI
-// (V, A, Ω, H, N·m, kg·m², rad, rad/s, m, C, N).
+// BLDC motor with block commutation.
+// All functions are pure. A name ending in "Deg" is an angle in degrees; everything else is SI.
 
 const RAD = Math.PI / 180;
 const SQRT3 = Math.sqrt(3);
 const mod = (v, m) => ((v % m) + m) % m;
 
-// ---------------------------------------------------------------- BLDC, block commutation
 //
 // Electrical angle θ = p·φ (p pole pairs, φ mechanical rotor angle). θ = 0° is the start of
 // step 1. Step k (sector k − 1) covers the 60° from 60°·(k − 1) to 60°·k.
@@ -31,6 +29,18 @@ export const COMMUTATION = Object.freeze([
 
 /** Phase offsets of the sinusoidal back-EMF in degrees: u_X ∝ sin(θ − offset_X). */
 export const BEMF_OFFSET_DEG = Object.freeze({ A: -30, B: 90, C: 210 });
+
+/**
+ * Magnetic axis of each phase in the same frame as θ: with current into the plus side the phase
+ * pulls the north pole of the rotor to this angle. Torque ∝ sin(axis − θ) = sin(θ − offset).
+ */
+export const PHASE_AXIS_DEG = Object.freeze({ A: 150, B: 270, C: 30 });
+
+/** Positions of the three Hall sensors (120° spacing): high while the north pole is within ±90°. */
+export const HALL_POS_DEG = Object.freeze([90, 210, 330]);
+
+/** Slow motion of the animation: one second on the screen is 1/100 s in the motor. */
+export const SLOW_MOTION = 100;
 
 /**
  * Small demo BLDC with a fan wheel (strong viscous friction). Per-phase values, star connection:
@@ -145,108 +155,3 @@ export function stepBldc(state, input, P, dt) {
   const w = brakedSpeed(state.w, M - P.Cr * state.w, input.Ml, P.J, dt);
   return { phi: state.phi + w * dt, w, i, M };
 }
-
-// ---------------------------------------------------------------- stepper motor
-//
-// Two-phase motor with p_r rotor pole pairs. Phase A pulls the rotor to θ = 0, phase B to a
-// quarter of a pole pitch further. Electrical angle of the stator field: γ = atan2(i_B, i_A).
-// The rotor rests where p_r·θ = γ.
-
-/** Phase currents [i_A, i_B] (as +1, −1, 0) for each drive mode, in stepping order. */
-export const STEP_SEQUENCES = Object.freeze({
-  full: Object.freeze([[1, 1], [-1, 1], [-1, -1], [1, -1]]),
-  wave: Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]),
-  half: Object.freeze([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]),
-});
-
-/** Typical NEMA-17 hybrid stepper (datasheet values). */
-export const NEMA17 = Object.freeze({ stepAngleDeg: 1.8, I: 1.7, R: 1.5, L: 2.8e-3, MH: 0.4 });
-
-/**
- * Coarse demo stepper for the animation: 5 rotor pole pairs (18° full step), the holding torque
- * of the NEMA-17 and a heavy rotor, so that it rings at about 4 Hz (slow motion).
- * D is the viscous damping in N·m·s/rad.
- */
-export const STEPPER_DEMO = Object.freeze({ pr: 5, MH: 0.4, J: 3.2e-3, D: 0.032 });
-
-/** Step angle in degrees for a number of steps per revolution. */
-export const stepAngle = (stepsPerRev) => 360 / stepsPerRev;
-
-/** Steps per revolution for a step angle in degrees. */
-export const stepsPerRev = (alphaDeg) => 360 / alphaDeg;
-
-/** Full-step angle in degrees of a two-phase motor with p_r rotor pole pairs. */
-export const fullStepAngle = (pr) => 90 / pr;
-
-/** Speed in revolutions per second for a step rate f (steps/s) and a step angle in degrees. */
-export const speedFromStepRate = (f, alphaDeg) => (f * alphaDeg) / 360;
-
-/** Phase currents [i_A, i_B] for step number `index` (any integer) in a drive mode. */
-export function phaseCurrents(mode, index) {
-  const seq = STEP_SEQUENCES[mode];
-  return [...seq[mod(index, seq.length)]];
-}
-
-/** Electrical angle of the stator field in degrees (−180…180) for the two phase currents. */
-export const fieldAngleDeg = (iA, iB) => Math.atan2(iB, iA) / RAD;
-
-/** Holding torque relative to "two phases on": 1 with two phases, 1/√2 with one. */
-export const holdingFactor = (iA, iB) => Math.hypot(iA, iB) / Math.SQRT2;
-
-/**
- * Rest position of the rotor (mechanical degrees, not wrapped) for step number `index`.
- * full: two phases on · wave: one phase on · half: alternating, half the angle.
- */
-export function equilibriumAngle(mode, index, pr) {
-  const el = mode === 'full' ? 45 + 90 * index : mode === 'wave' ? 90 * index : 45 * index;
-  return el / pr;
-}
-
-/** Restoring torque that pulls the rotor to its target: M = −M_H·sin(p_r·(θ − θ_target)). */
-export const stepperTorque = (thetaDeg, targetDeg, MH, pr) => -MH * Math.sin(pr * (thetaDeg - targetDeg) * RAD);
-
-/** Ringing frequency of small swings around a step position in Hz (two phases on). */
-export const stepperRingHz = (P) => Math.sqrt((P.pr * P.MH) / P.J) / (2 * Math.PI);
-
-/**
- * Lost steps: the rotor can only rest in positions that are whole pole pitches (4 full steps)
- * away from the commanded one. Returns the offset in steps of size stepDeg (positive = behind).
- */
-export function lostSteps(commandDeg, thetaDeg, pr, stepDeg) {
-  const pitch = 360 / pr;
-  const cycles = Math.round((commandDeg - thetaDeg) / pitch);
-  return cycles === 0 ? 0 : Math.round((cycles * pitch) / stepDeg);
-}
-
-/**
- * One small time step of the stepper rotor (semi-implicit Euler, use dt ≤ 2 ms).
- *   J·dω/dt = −factor·M_H·sin(p_r·(θ − θ_target)) − D·ω − brake
- * The load is a brake (friction): see brakedSpeed.
- * @param {{theta: number, w: number}} state mechanical angle in rad, speed in rad/s
- * @param {{target: number, factor: number, Ml: number}} input target angle in rad,
- *        holding factor (see holdingFactor), brake torque ≥ 0
- * @returns {{theta: number, w: number}}
- */
-export function stepStepper(state, input, P, dt) {
-  if (!(dt > 0)) return { ...state };
-  const drive = -input.factor * P.MH * Math.sin(P.pr * (state.theta - input.target)) - P.D * state.w;
-  const w = brakedSpeed(state.w, drive, input.Ml, P.J, dt);
-  return { theta: state.theta + w * dt, w };
-}
-
-/** Voltage that drives the rated current through the winding at standstill: U = R·I. */
-export const windingVoltage = (R, I) => R * I;
-
-/** Electrical time constant of a winding: τ = L/R. */
-export const windingTimeConstant = (L, R) => L / R;
-
-// ---------------------------------------------------------------- piezo
-
-/** Typical soft PZT ceramic: 500 pm/V, which is the same number in pC/N. */
-export const PIEZO_D33 = 500e-12;
-
-/** Stroke of a stack of n layers: Δl = n·d_33·U (inverse piezo effect). */
-export const piezoStroke = (n, d33, U) => n * d33 * U;
-
-/** Charge of one piezo element under a force: Q = d·F (direct piezo effect). */
-export const piezoCharge = (d, F) => d * F;
