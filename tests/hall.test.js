@@ -83,3 +83,18 @@ test('pulse frequency of the magnet wheel and the way back to the speed', () => 
   }
   near(speedFromPeriod(0.1, 2), 300, 1e-12);
 });
+
+test('texts on the sheet: try-it values, wire next to the sensor, timing of the wheel', () => {
+  const round = (v, decimals) => Number(v.toFixed(decimals));
+  const mV = (I, B, d) => round(hallVoltage(I, B, d, CARRIERS.semi) * 1000, 2);
+  assert.equal(mV(10e-3, 0.1, 0.1e-3), 6.24);
+  assert.equal(mV(10e-3, -0.1, 0.1e-3), -6.24);
+  assert.equal(mV(10e-3, 0.1, 0.05e-3), 12.48);
+  assert.equal(mV(20e-3, 0.5, 0.05e-3), 124.83);
+  assert.equal(round(31.2 * 0.1, 2), 3.12); // V/m
+  assert.equal(round(3.12 * 0.002 * 1000, 2), 6.24); // mV
+  assert.equal(speedFromFrequency(20, 4), 300);
+  assert.equal(speedFromFrequency(10, 2), 300);
+  near(1 / pulseFrequency(300, 2), 0.1, 1e-12); // 100 ms between two pulses
+  near(1 / pulseFrequency(300, 4), 0.05, 1e-12); // 50 ms
+});

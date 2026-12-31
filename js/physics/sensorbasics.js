@@ -88,3 +88,25 @@ export const lagReading = (start, target, T, t) => start + (target - start) * pt
 
 /** Fraction of a step that a first-order sensor has covered after n time constants. */
 export const settledFraction = (n) => 1 - Math.exp(-n);
+
+/**
+ * Invented bathtub curve. Rates in 1/year, times in years:
+ * λ(t) = early·e^(−t/tEarly) + base + wear·(t/life)^n
+ */
+export const BATHTUB = Object.freeze({ early: 0.1, tEarly: 0.7, base: 0.005, wear: 0.2, life: 20, n: 8, earlyEnd: 3, wearStart: 12 });
+
+/** Failure rate λ in 1/year at the age t (years). */
+export const failureRate = (t, b = BATHTUB) => b.early * Math.exp(-t / b.tEarly) + b.base + b.wear * (t / b.life) ** b.n;
+
+/** Fraction of the sensors still working at the age t: e^(−∫λ dt). */
+export function survival(t, b = BATHTUB) {
+  const early = b.early * b.tEarly * (1 - Math.exp(-t / b.tEarly));
+  const wear = ((b.wear * b.life) / (b.n + 1)) * (t / b.life) ** (b.n + 1);
+  return Math.exp(-(early + b.base * t + wear));
+}
+
+/** Phase of the bathtub curve at the age t: 'early' | 'constant' | 'wear'. */
+export function lifePhase(t, b = BATHTUB) {
+  if (t < b.earlyEnd) return 'early';
+  return t < b.wearStart ? 'constant' : 'wear';
+}

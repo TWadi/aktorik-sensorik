@@ -267,6 +267,11 @@ th { font-family: var(--font-display); font-size: .82rem; letter-spacing: .1em; 
   .ctl { grid-template-columns: 1fr 5.6rem; }
   .ctl-l { grid-column: 1 / -1; }
   .pager { grid-template-columns: 1fr; }
+  /* long formulas may break between terms; the big formula boxes scroll instead */
+  .math { white-space: normal; }
+  .formula-main .math, .frac { white-space: nowrap; }
+  .steps li { grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .formula-where { grid-template-columns: minmax(0, max-content) minmax(9rem, 1fr); }
   .anim-swipe { display: block; }
   .anim-controls .seg { flex-wrap: wrap; max-width: 100%; }
   .anim-controls .seg-l { flex-basis: 100%; border-right: 0; border-bottom: 1.5px solid var(--frame); padding: .25rem .6rem; }

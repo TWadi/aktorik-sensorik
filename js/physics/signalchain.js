@@ -20,11 +20,20 @@ export const inAmpGain = (R, Rgain, R3 = 1, R2 = 1) => (1 + (2 * R) / Rgain) * (
 /** Instrumentation amplifier output U_a = gain·(U2 − U1). Whatever both inputs share cancels. */
 export const inAmpOut = (U1, U2, R, Rgain, R3 = 1, R2 = 1) => inAmpGain(R, Rgain, R3, R2) * (U2 - U1);
 
-/** The gain resistor that gives a wanted differential gain: R_gain = 2·R / (gain·R2/R3 − 1). */
+/** The gain resistor that gives a wanted differential gain: R_gain = 2·R / (gain·R2/R3 − 1). Needs gain·R2/R3 > 1. */
 export const inAmpRgain = (gain, R, R3 = 1, R2 = 1) => (2 * R) / ((gain * R2) / R3 - 1);
 
 /** Charge amplifier for piezo sensors: U_a = −Q/C_f, independent of the cable capacitance. */
 export const chargeAmpOut = (Q, Cf) => -Q / Cf;
+
+/** Real amplifiers cannot leave their supply range: the output stops at ±Umax. */
+export const limitedOut = (U, Umax) => Math.min(Umax, Math.max(-Umax, U));
+
+/**
+ * Voltage at the minus input when no current flows into it: the two resistors divide the voltage
+ * between the far end of the outer resistor (Uouter: input or ground) and the output.
+ */
+export const minusInput = (Uouter, Ua, Router, Rfeedback) => Uouter + ((Ua - Uouter) * Router) / (Router + Rfeedback);
 
 // ---------------------------------------------------------------- RC low-pass
 /** Cut-off frequency of an RC low-pass: f_c = 1/(2π·R·C). */
@@ -51,9 +60,18 @@ export const lowpassTone = (tone, fc) => ({ a: tone.a * lowpassGain(tone.f, fc),
 /** Sum of tones at the time t. */
 export const toneSum = (tones, t) => tones.reduce((sum, tone) => sum + tone.a * Math.sin(TAU * tone.f * t + tone.ph), 0);
 
+/** Effective (RMS) value of a sum of tones with different frequencies: √(Σ a²/2). */
+export const toneRms = (tones) => Math.sqrt(tones.reduce((sum, tone) => sum + (tone.a * tone.a) / 2, 0));
+
 // ---------------------------------------------------------------- sampling
+/**
+ * Alias with its sign: f − k·fs with the nearest k. sin(2π·f·t + ph) and sin(2π·alias·t + ph) agree
+ * at every sampling time t = n/fs. The sign is needed to draw the alias through the sample points.
+ */
+export const signedAlias = (f, fs) => f - Math.round(f / fs) * fs;
+
 /** The frequency a tone f seems to have after sampling at fs: |f − k·fs| with the nearest k. */
-export const aliasFrequency = (f, fs) => Math.abs(f - Math.round(f / fs) * fs);
+export const aliasFrequency = (f, fs) => Math.abs(signedAlias(f, fs));
 
 /**
  * Sampling theorem: fs must be more than twice the signal frequency.
@@ -68,7 +86,10 @@ export function samplingVerdict(f, fs) {
 /** One step of an N-bit converter: U_LSB = U_ref / 2^N. */
 export const lsb = (Uref, N) => Uref / 2 ** N;
 
-/** Ideal rounding quantiser: the nearest code, limited to 0 … 2^N − 1. Its error stays within ±½ LSB. */
+/**
+ * Ideal rounding quantiser: the nearest code, limited to 0 … 2^N − 1. The error stays within ±½ LSB
+ * for inputs from 0 to U_ref − ½ LSB; above that the top code is all there is.
+ */
 export const quantize = (U, Uref, N) => Math.min(2 ** N - 1, Math.max(0, Math.round(U / lsb(Uref, N))));
 
 /** The voltage a code stands for: code·U_LSB. */

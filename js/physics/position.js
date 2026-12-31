@@ -137,6 +137,29 @@ export function quadCount(prev, next, mode = 4) {
   return next.b ? 0 : step;
 }
 
+/** Decoder state right after power-up: counters at zero, reference mark not seen yet. */
+export const decoderStart = (theta, N) => ({ sig: quadSignals(theta, N), counts: { 1: 0, 2: 0, 4: 0 }, step: 0, homed: false });
+
+/**
+ * Feed the signals at the angle theta into the decoder. Call it at least once per quarter period:
+ * a jump of both signals cannot be decoded. The first pass of the reference mark sets the counters
+ * to the true position (0 when passing forward, −1 when passing backward).
+ * @param {{sig: object, counts: Record<1 | 2 | 4, number>, step: number, homed: boolean}} dec previous state
+ * @returns the same object when no signal changed, otherwise a new state; `step` is the last direction (±1)
+ */
+export function decoderNext(dec, theta, N) {
+  const sig = quadSignals(theta, N);
+  const step = quadStep(dec.sig, sig);
+  if (step === 0) return dec;
+  const atMark = step > 0 ? sig.z > dec.sig.z : sig.z < dec.sig.z;
+  if (!dec.homed && atMark) {
+    const c = step > 0 ? 0 : -1;
+    return { sig, counts: { 1: c, 2: c, 4: c }, step, homed: true };
+  }
+  const counts = Object.fromEntries([1, 2, 4].map((m) => [m, dec.counts[m] + quadCount(dec.sig, sig, m)]));
+  return { sig, counts, step, homed: dec.homed };
+}
+
 /** Counts per revolution for N lines. */
 export const countsPerRev = (N, mode = 4) => N * mode;
 

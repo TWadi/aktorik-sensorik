@@ -1,6 +1,6 @@
 // S03 — Measuring position: the potentiometer (loading error) and the LVDT.
 
-import { h, p, anim, formula, tryIt, note, example, quiz } from '../core/dsl.js';
+import { h, p, anim, formula, tryIt, note, steps, example, quiz, table } from '../core/dsl.js';
 import { clamp } from '../core/draw.js';
 import {
   EXAMPLE_POT, EXAMPLE_LVDT, potIdeal, potLoaded, potError, potLoadCurrent, potWorstError,
@@ -213,8 +213,20 @@ export default {
   blocks: [
     h({ de: 'Das Poti als Wegsensor', en: 'The pot as a position sensor' }),
     p({
-      de: 'Ein Potentiometer ist eine Widerstandsbahn mit einem Schleifer. Der Schleifer fährt mit dem Messobjekt mit und greift einen Teil der Spannung ab. Das ist ein verschiebbarer Spannungsteiler.',
-      en: 'A potentiometer is a resistive track with a sliding contact, the wiper (Schleifer). The wiper moves with the object and taps a part of the voltage. It is a voltage divider that you can shift.',
+      de: 'Ein <b>Potentiometer</b> (Poti) ist eine Widerstandsbahn mit einem Schleifer. Der <b>Schleifer</b> ist ein Kontakt, der auf der Bahn gleitet. Er fährt mit dem Messobjekt mit und greift einen Teil der Spannung ab.',
+      en: 'A <b>potentiometer</b> (pot) is a resistive track with a sliding contact, the <b>wiper</b> (Schleifer). The wiper moves with the object. It taps a part of the voltage.',
+    }),
+    formula('$U_a = U_e·x$ &emsp;&emsp; $x = [[R_x|R]]$', {
+      de: [['U_a', 'Spannung am Schleifer (Ausgang) in V.'], ['U_e', 'Speisespannung über der ganzen Bahn in V.'], ['x', 'Schleiferstellung von 0 (unten) bis 1 (oben), ohne Einheit.'], ['R', 'Widerstand der ganzen Bahn in Ω.'], ['R_x', 'Widerstand vom unteren Ende bis zum Schleifer in Ω.']],
+      en: [['U_a', 'voltage at the wiper (output) in V.'], ['U_e', 'supply voltage across the whole track in V.'], ['x', 'wiper position from 0 (bottom) to 1 (top), no unit.'], ['R', 'resistance of the whole track in Ω.'], ['R_x', 'resistance from the lower end to the wiper in Ω.']],
+    }),
+    p({
+      de: 'Zahlen: Die Bahn hat $R = 10$ kΩ, der Schleifer steht bei $R_x = 3$ kΩ. Also ist $x = 0,3$. Mit $U_e = 10$ V misst du $U_a = 3$ V.',
+      en: 'Numbers: the track has $R = 10$ kΩ, the wiper stands at $R_x = 3$ kΩ. So $x = 0.3$. With $U_e = 10$ V you measure $U_a = 3$ V.',
+    }),
+    p({
+      de: 'Das gilt aber nur, wenn niemand Strom abzapft. Jedes Messgerät hat einen Eingangswiderstand $R_m$ (in Ω) und zieht etwas Strom. Was das anrichtet, siehst du hier.',
+      en: 'But this only holds if nobody draws current. Every meter has an input resistance $R_m$ (Eingangswiderstand, in Ω) and takes a little current. Here you see what that does.',
     }),
     anim(potAnim),
     tryIt({
@@ -233,21 +245,81 @@ export default {
         'Set $R_m = 1$ MΩ. The dots almost stand still, and the error vanishes.',
       ],
     }),
-    formula('$U_a = U_e·x$', {
-      de: [['x', 'Schleiferstellung von 0 bis 1, gleich $R_x/R$'], ['U_e', 'Speisespannung in V'], ['U_a', 'Spannung am Schleifer in V']],
-      en: [['x', 'wiper position from 0 to 1, equal to $R_x/R$'], ['U_e', 'supply voltage in V'], ['U_a', 'voltage at the wiper in V']],
+
+    h({ de: 'Ohne Last: ein verschiebbarer Teiler', en: 'Without load: a divider you can shift' }),
+    p({
+      de: 'Der Schleifer teilt die Bahn in zwei Stücke. Unten liegt $R_x$, oben der Rest $R − R_x$. Das ist ein <b>Spannungsteiler</b>, dessen Teilung du verschieben kannst.',
+      en: 'The wiper splits the track into two pieces. Below is $R_x$, above is the rest $R − R_x$. This is a <b>voltage divider</b> (Spannungsteiler) whose split you can shift.',
+    }),
+    steps({
+      de: [
+        'Durch die ganze Bahn fließt der Strom $I = [[U_e|R]]$.',
+        'Am unteren Stück liegt die Spannung $U_a = R_x·I$.',
+        '$I$ einsetzen: $U_a = U_e·[[R_x|R]]$.',
+        'Den Bruch kurz $x$ nennen: $U_a = U_e·x$.',
+      ],
+      en: [
+        'The current $I = [[U_e|R]]$ flows through the whole track.',
+        'The voltage across the lower piece is $U_a = R_x·I$.',
+        'Insert $I$: $U_a = U_e·[[R_x|R]]$.',
+        'Call the fraction $x$: $U_a = U_e·x$.',
+      ],
     }),
     p({
-      de: 'Das gilt nur ohne Last. In echt hängt am Schleifer ein Messgerät oder ein AD-Wandler. Sein Eingangswiderstand $R_m$ liegt parallel zum unteren Teil der Bahn. Er zieht Strom ab, und $U_a$ sinkt.',
-      en: 'This only holds without a load. In real life a meter or an ADC hangs on the wiper. Its input resistance $R_m$ (Eingangswiderstand) lies in parallel with the lower part of the track. It draws current, and $U_a$ drops.',
+      de: 'In Worten: Die Spannung ist proportional zum Weg. Ist die Bahn 50 mm lang, dann heißt $U_a = 3$ V von 10 V: Der Schleifer steht bei $0,3·50 = 15$ mm.',
+      en: 'In words: the voltage is proportional to the position. If the track is 50 mm long, $U_a = 3$ V out of 10 V means: the wiper stands at $0.3·50 = 15$ mm.',
+    }),
+
+    h({ de: 'Mit Last: das Messgerät stört', en: 'With load: the meter disturbs' }),
+    p({
+      de: 'Das Messgerät liegt <b>parallel</b> zum unteren Stück. Der Strom hat dort jetzt zwei Wege. Zwei Wege heißt weniger Widerstand, und an weniger Widerstand liegt weniger Spannung. $U_a$ sinkt.',
+      en: 'The meter lies in <b>parallel</b> with the lower piece. The current now has two paths there. Two paths mean less resistance, and less resistance gets less voltage. $U_a$ drops.',
+    }),
+    p({
+      de: 'Wie viel genau? Zuerst fassen wir $R_x$ und $R_m$ zu einem Widerstand $R_p$ zusammen. Das p steht für „parallel“.',
+      en: 'How much exactly? First we combine $R_x$ and $R_m$ into one resistance $R_p$. The p stands for “parallel”.',
+    }),
+    steps({
+      de: [
+        'Parallelschaltung: $R_p = [[R_x·R_m|R_x + R_m]]$.',
+        'Neuer Teiler, oben $R − R_x$ und unten $R_p$: $[[U_a|U_e]] = [[R_p|R − R_x + R_p]]$.',
+        'Wir nehmen Zähler und Nenner mal $R_x + R_m$. Der Zähler wird $R_x·R_m$.',
+        'Der Nenner wird $(R − R_x)·(R_x + R_m) + R_x·R_m$.',
+        'Klammer auflösen: $(R − R_x)·R_x + R·R_m − R_x·R_m + R_x·R_m$.',
+        'Die letzten zwei Teile heben sich auf. Es bleibt $(R − R_x)·R_x + R·R_m$.',
+      ],
+      en: [
+        'Parallel circuit: $R_p = [[R_x·R_m|R_x + R_m]]$.',
+        'New divider, $R − R_x$ on top and $R_p$ below: $[[U_a|U_e]] = [[R_p|R − R_x + R_p]]$.',
+        'We multiply top and bottom by $R_x + R_m$. The top becomes $R_x·R_m$.',
+        'The bottom becomes $(R − R_x)·(R_x + R_m) + R_x·R_m$.',
+        'Multiply out the bracket: $(R − R_x)·R_x + R·R_m − R_x·R_m + R_x·R_m$.',
+        'The last two parts cancel. $(R − R_x)·R_x + R·R_m$ remains.',
+      ],
+    }),
+    p({
+      de: 'Jetzt machen wir daraus eine Formel mit $x$. Dazu ersetzen wir $R_x$ durch $x·R$.',
+      en: 'Now we turn this into a formula with $x$. To do so we replace $R_x$ by $x·R$.',
+    }),
+    steps({
+      de: [
+        'Der Zähler wird $x·R·R_m$.',
+        'Aus $R − R_x$ wird $R − x·R = (1 − x)·R$.',
+        'Der Nenner wird $(1 − x)·R·x·R + R·R_m$.',
+        'Oben und unten durch $R·R_m$ teilen. Oben bleibt nur $x$.',
+        'Unten wird aus $R·R_m$ eine 1. Aus dem anderen Teil wird $x·(1 − x)·R/R_m$. Fertig.',
+      ],
+      en: [
+        'The top becomes $x·R·R_m$.',
+        '$R − R_x$ becomes $R − x·R = (1 − x)·R$.',
+        'The bottom becomes $(1 − x)·R·x·R + R·R_m$.',
+        'Divide top and bottom by $R·R_m$. Only $x$ remains on top.',
+        'Below, $R·R_m$ becomes 1. The other part becomes $x·(1 − x)·R/R_m$. Done.',
+      ],
     }),
     formula('$[[U_a|U_e]] = [[x|1 + x·(1 − x)·R/R_m]]$', {
-      de: [['R', 'Widerstand der ganzen Bahn in Ω'], ['R_m', 'Eingangswiderstand des Messgeräts in Ω']],
-      en: [['R', 'resistance of the whole track in Ω'], ['R_m', 'input resistance of the meter in Ω']],
-    }),
-    p({
-      de: 'An beiden Enden ist der Fehler null. Am größten ist er bei etwa $x = 2/3$. Mit $R_m = 10·R$ fehlen dort 1,45 % von $U_e$. Die Regel: $R_m$ muss viel größer sein als $R$.',
-      en: 'At both ends the error is zero. It is largest at about $x = 2/3$. With $R_m = 10·R$, 1.45 % of $U_e$ are missing there. The rule: $R_m$ must be much larger than $R$.',
+      de: [['x', 'der ideale Wert ohne Last.'], ['R/R_m', 'Bahn geteilt durch Messgerät, ohne Einheit. Klein ist gut.'], ['x·(1 − x)', 'ist an beiden Enden null. Dort stört die Last nicht.']],
+      en: [['x', 'the ideal value without load.'], ['R/R_m', 'track divided by meter, no unit. Small is good.'], ['x·(1 − x)', 'is zero at both ends. There the load does not disturb.']],
     }),
     example({
       title: { de: 'Belastetes Poti in Mittelstellung', en: 'Loaded pot at mid position' },
@@ -260,40 +332,100 @@ export default {
           'Ohne Last: $U_a = 10·0,5 = 5$ V.',
           'Nenner mit Last: $1 + 0,5·0,5·[[10|100]] = 1,025$.',
           'Mit Last: $U_a = 10·[[0,5|1,025]] = 4,878$ V.',
+          'Probe über die Parallelschaltung: $R_p = [[5·100|105]] = 4,762$ kΩ.',
+          'Damit ist $U_a = 10·[[4,762|5 + 4,762]] = 4,878$ V. Passt.',
           'Es fehlen 0,122 V. Das sind 2,4 % des idealen Werts oder 1,2 % von $U_e$.',
         ],
         en: [
           'Without load: $U_a = 10·0.5 = 5$ V.',
           'Denominator with load: $1 + 0.5·0.5·[[10|100]] = 1.025$.',
           'With load: $U_a = 10·[[0.5|1.025]] = 4.878$ V.',
+          'Check with the parallel circuit: $R_p = [[5·100|105]] = 4.762$ kΩ.',
+          'So $U_a = 10·[[4.762|5 + 4.762]] = 4.878$ V. It fits.',
           '0.122 V are missing. That is 2.4 % of the ideal value or 1.2 % of $U_e$.',
         ],
       },
       result: { de: '$U_a ≈ 4,88$ V statt 5 V, also −2,4 %.', en: '$U_a ≈ 4.88$ V instead of 5 V, so −2.4 %.' },
     }),
+
+    h({ de: 'Wo ist der Fehler am größten?', en: 'Where is the error largest?' }),
     p({
-      de: 'Das Poti ist einfach und billig und liefert ein großes Signal. Sein Nachteil: Der Schleifer reibt auf der Bahn. Das bringt Verschleiß und Rauschen.',
-      en: 'The pot is simple and cheap and gives a large signal. Its drawback: the wiper rubs on the track. That brings wear and noise.',
+      de: 'Für kleine Fehler gilt: Es fehlt etwa der Anteil $x^2·(1 − x)·R/R_m$ von $U_e$. Setz drei Stellungen in $x^2·(1 − x)$ ein:',
+      en: 'For small errors, about the share $x^2·(1 − x)·R/R_m$ of $U_e$ is missing. Insert three positions into $x^2·(1 − x)$:',
+    }),
+    table({
+      head: { de: ['$x$', '$x^2·(1 − x)$'], en: ['$x$', '$x^2·(1 − x)$'] },
+      rows: [
+        [{ de: '0,5', en: '0.5' }, { de: '0,125', en: '0.125' }],
+        ['2/3', { de: '0,148 (am größten)', en: '0.148 (largest)' }],
+        [{ de: '0,8', en: '0.8' }, { de: '0,128', en: '0.128' }],
+      ],
+    }),
+    p({
+      de: 'Der größte Fehler liegt also bei etwa $x = 2/3$, nicht in der Mitte. Wie groß er wird, bestimmt das Messgerät:',
+      en: 'So the largest error is at about $x = 2/3$, not in the middle. The meter decides how large it gets:',
+    }),
+    table({
+      head: { de: ['$R_m$ im Vergleich zu $R$', 'größter Fehler in % von $U_e$'], en: ['$R_m$ compared with $R$', 'largest error in % of $U_e$'] },
+      rows: [
+        [{ de: 'gleich groß', en: 'equal' }, { de: '12,2 %', en: '12.2 %' }],
+        [{ de: '10-mal so groß', en: '10 times as large' }, { de: '1,45 %', en: '1.45 %' }],
+        [{ de: '100-mal so groß', en: '100 times as large' }, { de: '0,15 %', en: '0.15 %' }],
+      ],
+    }),
+    p({
+      de: 'Die Regel: $R_m$ muss <b>viel größer</b> sein als $R$, am besten 100-mal so groß. Oft setzt man dafür einen Verstärker zwischen Schleifer und Messgerät. Er zieht fast keinen Strom.',
+      en: 'The rule: $R_m$ must be <b>much larger</b> than $R$, ideally 100 times as large. Often an amplifier is placed between wiper and meter for this. It draws almost no current.',
+    }),
+    p({
+      de: 'Das Poti ist einfach, billig und liefert ein großes Signal. Sein Nachteil: Der Schleifer <b>reibt</b> auf der Bahn. Die Bahn verschleißt, und das Signal beginnt zu rauschen. Für Millionen Bewegungen braucht es etwas Berührungsloses.',
+      en: 'The pot is simple, cheap and gives a large signal. Its drawback: the wiper <b>rubs</b> on the track. The track wears out, and the signal starts to get noisy. Millions of movements call for something without contact.',
     }),
 
     h({ de: 'Ohne Berührung: Spule mit Eisenkern', en: 'No contact: a coil with an iron core' }),
     p({
-      de: 'Eine Spule mit beweglichem Eisenkern misst ohne Reibung. Je tiefer der Kern eintaucht, desto größer wird die Induktivität $L$. Leider wächst $L$ nicht linear mit dem Weg.',
-      en: 'A coil with a movable iron core measures without friction. The deeper the core dips in, the larger the inductance $L$. Unfortunately $L$ does not grow linearly with the position.',
+      de: 'Ein Eisenkern taucht in eine Spule ein und berührt sie nicht. Eisen leitet das Magnetfeld viel besser als Luft. Je tiefer der Kern steckt, desto größer wird die <b>Induktivität</b> $L$.',
+      en: 'An iron core dips into a coil without touching it. Iron conducts the magnetic field much better than air. The deeper the core sits, the larger the <b>inductance</b> $L$ becomes.',
     }),
-    formula('$L = [[N^2·A·μ_0·μ_r|l]]$', {
-      de: [['N', 'Windungszahl'], ['A', 'Querschnitt der Spule in m²'], ['l', 'Länge der Spule in m'], ['μ_r', 'Permeabilitätszahl: groß, wo Eisen in der Spule steckt']],
-      en: [['N', 'number of turns'], ['A', 'coil cross-section in m²'], ['l', 'coil length in m'], ['μ_r', 'relative permeability: large where iron sits inside']],
+    formula('$L = [[N^2·μ_0·μ_r·A|l]]$', {
+      de: [['L', 'Induktivität in H (Henry): So stark wehrt sich die Spule gegen Stromänderungen.'], ['N', 'Windungszahl, ohne Einheit.'], ['μ_0', 'magnetische Feldkonstante, $1,257·10^{-6}$ V·s/(A·m). Sie gilt für Luft.'], ['μ_r', 'Permeabilitätszahl, ohne Einheit: So viel Mal besser als Luft leitet das Material das Feld.'], ['A', 'Querschnitt der Spule in m².'], ['l', 'Länge der Spule in m.']],
+      en: [['L', 'inductance in H (henry): how strongly the coil resists changes of current.'], ['N', 'number of turns, no unit.'], ['μ_0', 'magnetic field constant, $1.257·10^{-6}$ V·s/(A·m). It holds for air.'], ['μ_r', 'relative permeability, no unit: how many times better than air the material conducts the field.'], ['A', 'cross-section of the coil in m².'], ['l', 'length of the coil in m.']],
     }),
     p({
-      de: 'Der Ausweg heißt Differenzprinzip: zwei Spulen und ein Kern. Wandert der Kern, wächst die eine Induktivität und die andere sinkt. Die Differenz ist fast linear.',
-      en: 'The way out is the differential principle: two coils and one core. When the core moves, one inductance grows and the other one drops. The difference is almost linear.',
+      de: 'Zahlen: $N = 200$, $A = 1$ cm² $= 10^{-4}$ m², $l = 0,05$ m. In Luft ist $μ_r = 1$, also $L ≈ 0,1$ mH. Wirkt der Kern wie $μ_r = 50$, werden es etwa 5 mH.',
+      en: 'Numbers: $N = 200$, $A = 1$ cm² $= 10^{-4}$ m², $l = 0.05$ m. In air $μ_r = 1$, so $L ≈ 0.1$ mH. If the core acts like $μ_r = 50$, it becomes about 5 mH.',
+    }),
+    p({
+      de: 'Die Formel passt nur für „ganz ohne“ oder „ganz mit“ Kern. Dazwischen füllt das Eisen nur einen Teil der Spule. Dort wächst $L$ mit dem Weg, aber <b>nicht linear</b>: Gleiche Schritte geben ungleiche Änderungen.',
+      en: 'The formula only fits “no core at all” or “core fully inside”. In between, the iron fills only a part of the coil. There $L$ grows with the position, but <b>not linearly</b>: equal steps give unequal changes.',
+    }),
+
+    h({ de: 'Der Ausweg: zwei Spulen', en: 'The way out: two coils' }),
+    p({
+      de: 'Beim <b>Differenzprinzip</b> teilen sich zwei gleiche Spulen einen Kern. Wandert der Kern, wächst die eine Induktivität und die andere sinkt. Ausgewertet wird nur der Unterschied.',
+      en: 'In the <b>differential principle</b> (Differenzprinzip), two equal coils share one core. When the core moves, one inductance grows and the other one drops. Only the difference is used.',
+    }),
+    p({
+      de: 'Zahlen: In der Mitte haben beide 5 mH, der Unterschied ist 0. Der Kern wandert ein Stück: 5,4 mH und 4,6 mH. Der Unterschied ist 0,8 mH, also doppelt so groß wie die einzelne Änderung.',
+      en: 'Numbers: in the centre both have 5 mH, the difference is 0. The core moves a little: 5.4 mH and 4.6 mH. The difference is 0.8 mH, so twice the single change.',
+    }),
+    p({
+      de: 'Das bringt drei Vorteile. Das Signal ist doppelt so groß. Die Krümmungen der beiden Kurven heben sich um die Mitte fast auf. Und Wärme trifft beide Spulen gleich, also fällt sie heraus.',
+      en: 'This brings three advantages. The signal is twice as large. The bends of the two curves almost cancel around the centre. And heat affects both coils equally, so it drops out.',
     }),
 
     h({ de: 'Der Differentialtransformator (LVDT)', en: 'The differential transformer (LVDT)' }),
     p({
-      de: 'Der LVDT hat drei Spulen und einen Eisenkern. Die Primärspule in der Mitte bekommt eine Wechselspannung $U_p$. Die zwei Sekundärspulen sind gegeneinander geschaltet. Am Ausgang liegt also die Differenz $U_a = U_2 − U_1$.',
-      en: 'The LVDT (Differentialtransformator) has three coils and an iron core. The primary coil in the middle is fed with an AC voltage $U_p$. The two secondary coils are wired against each other. So the output is the difference $U_a = U_2 − U_1$.',
+      de: 'Der <b>LVDT</b> hat drei Spulen und einen Eisenkern. Die <b>Primärspule</b> in der Mitte bekommt eine Wechselspannung $U_p$. Ihr Feld erzeugt in den beiden <b>Sekundärspulen</b> die Spannungen $U_1$ und $U_2$. Der Kern entscheidet, wer mehr abbekommt.',
+      en: 'The <b>LVDT</b> (Differentialtransformator) has three coils and an iron core. The <b>primary coil</b> in the middle is fed with an AC voltage $U_p$. Its field induces the voltages $U_1$ and $U_2$ in the two <b>secondary coils</b>. The core decides who gets more.',
+    }),
+    formula('$U_a = U_2 − U_1$', {
+      de: [['U_a', 'Ausgang in V. Die Sekundärspulen sind gegeneinander geschaltet, darum die Differenz.'], ['U_1, U_2', 'Spannungen der linken und rechten Sekundärspule in V (Amplituden).']],
+      en: [['U_a', 'output in V. The secondaries are wired against each other, hence the difference.'], ['U_1, U_2', 'voltages of the left and right secondary coil in V (amplitudes).']],
+    }),
+    p({
+      de: 'Die <b>Amplitude</b> ist der höchste Wert einer Schwingung. Zahlen: $U_2 = 3$ V und $U_1 = 1$ V ergeben eine Amplitude von 2 V.',
+      en: 'The <b>amplitude</b> is the highest value of an oscillation. Numbers: $U_2 = 3$ V and $U_1 = 1$ V give an amplitude of 2 V.',
     }),
     anim(lvdtAnim),
     tryIt({
@@ -309,27 +441,81 @@ export default {
       ],
     }),
     p({
-      de: 'Die Amplitude zeigt nur, wie weit der Kern von der Mitte weg ist. Die Seite steckt in der Phase: 0° oder 180° gegen $U_p$. Ein phasenempfindlicher Gleichrichter macht daraus eine Spannung mit Vorzeichen.',
-      en: 'The amplitude only shows how far the core is from the centre. The side is in the phase: 0° or 180° against $U_p$. A phase-sensitive rectifier turns this into a voltage with a sign.',
+      de: 'Die Amplitude sagt nur, <b>wie weit</b> der Kern von der Mitte weg ist. <b>Welche Seite</b> es ist, verrät die Phase. Bei 0° steigen $U_a$ und $U_p$ gemeinsam. Bei 180° steigt die eine, während die andere fällt.',
+      en: 'The amplitude only says <b>how far</b> the core is from the centre. <b>Which side</b> it is, the phase reveals. At 0°, $U_a$ and $U_p$ rise together. At 180°, one rises while the other falls.',
     }),
     p({
-      de: 'Die Animation rechnet mit einer ideal linearen Kopplung. Echte Spulen sind nur um die Mitte herum linear. Dafür misst der LVDT berührungslos, ohne Verschleiß und mit sehr feiner Auflösung.',
-      en: 'The animation uses an ideally linear coupling. Real coils are linear only around the centre. In return the LVDT measures without contact, without wear and with very fine resolution.',
+      de: 'Eine Schaltung macht daraus eine Gleichspannung mit Vorzeichen. Das heißt <b>Demodulation</b>:',
+      en: 'A circuit turns this into a DC voltage with a sign. This is called <b>demodulation</b>:',
+    }),
+    steps({
+      de: [
+        'Solange $U_p$ positiv ist, bleibt $U_a$ unverändert.',
+        'Solange $U_p$ negativ ist, wird $U_a$ umgedreht (mal −1).',
+        'Phase 0°: Nach dem Umdrehen sind alle Halbwellen positiv.',
+        'Phase 180°: Nach dem Umdrehen sind alle Halbwellen negativ.',
+        'Ein Tiefpass glättet die Halbwellen. Übrig bleibt eine ruhige Spannung, plus für rechts, minus für links.',
+      ],
+      en: [
+        'While $U_p$ is positive, $U_a$ stays unchanged.',
+        'While $U_p$ is negative, $U_a$ is flipped (times −1).',
+        'Phase 0°: after flipping, all half waves are positive.',
+        'Phase 180°: after flipping, all half waves are negative.',
+        'A low-pass filter smooths the half waves. A calm voltage remains, plus for right, minus for left.',
+      ],
+    }),
+    example({
+      title: { de: 'Vom LVDT-Signal zum Weg', en: 'From the LVDT signal to the position' },
+      given: {
+        de: ['LVDT aus der Animation: 4 V Amplitude bei 10 mm', 'gemessen: Amplitude 1,2 V', 'Phase 180°'],
+        en: ['LVDT of the animation: 4 V amplitude at 10 mm', 'measured: amplitude 1.2 V', 'phase 180°'],
+      },
+      steps: {
+        de: [
+          'Empfindlichkeit, also Volt pro Millimeter: $4/10 = 0,4$ V/mm.',
+          'Abstand von der Mitte: $1,2/0,4 = 3$ mm.',
+          'Phase 180° heißt: Der Kern steht links der Mitte.',
+        ],
+        en: [
+          'Sensitivity, so volts per millimetre: $4/10 = 0.4$ V/mm.',
+          'Distance from the centre: $1.2/0.4 = 3$ mm.',
+          'Phase 180° means: the core is left of the centre.',
+        ],
+      },
+      result: { de: '$x = −3$ mm.', en: '$x = −3$ mm.' },
     }),
     p({
-      de: 'Auch der Wirbelstromsensor arbeitet mit einer Spule. Ihr Wechselfeld erzeugt Wirbelströme in einem nahen Metallteil. Je kleiner der Abstand, desto stärker ändert sich die Impedanz der Spule. Das klappt nur mit leitenden Zielen.',
-      en: 'The eddy-current sensor (Wirbelstromsensor) also works with a coil. Its AC field induces eddy currents in a nearby metal part. The smaller the distance, the more the impedance of the coil changes. This only works with conducting targets.',
+      de: 'Die Animation rechnet ideal linear. Echte LVDT sind nur in einem Bereich um die Mitte linear. Dafür messen sie berührungslos, ohne Verschleiß und sehr fein.',
+      en: 'The animation is ideally linear. Real LVDTs are linear only in a range around the centre. In return they measure without contact, without wear and very finely.',
+    }),
+
+    h({ de: 'Der Wirbelstromsensor', en: 'The eddy-current sensor' }),
+    p({
+      de: 'Hier gibt es nur eine Spule und keinen Kern. Die Spule erzeugt ein schnelles Wechselfeld. Kommt Metall in die Nähe, fließen darin kleine Kreisströme, die <b>Wirbelströme</b>. Ihr Feld wirkt auf die Spule zurück und ändert deren Wechselstromwiderstand (Impedanz).',
+      en: 'Here there is only one coil and no core. The coil creates a fast alternating field. If metal comes close, small circular currents flow in it, the <b>eddy currents</b> (Wirbelströme). Their field acts back on the coil and changes its AC resistance (impedance).',
+    }),
+    p({
+      de: 'Je kleiner der Abstand, desto stärker die Änderung. So misst man den Spalt zu einer drehenden Welle, Schwingungen oder die Dicke einer Lackschicht auf Metall.',
+      en: 'The smaller the distance, the stronger the change. This is used to measure the gap to a rotating shaft, vibrations or the thickness of paint on metal.',
+    }),
+    table({
+      head: { de: ['Vorteile', 'Nachteile'], en: ['Advantages', 'Drawbacks'] },
+      rows: [
+        [{ de: 'berührungslos, kein Verschleiß', en: 'no contact, no wear' }, { de: 'nur bei leitenden Zielen', en: 'only for conducting targets' }],
+        [{ de: 'Öl, Staub und Wasser stören kaum', en: 'oil, dust and water hardly disturb' }, { de: 'nur kleine Abstände, meist wenige Millimeter', en: 'only small distances, mostly a few millimetres' }],
+        [{ de: 'sehr schnell', en: 'very fast' }, { de: 'nicht linear und abhängig vom Metall, also kalibrieren', en: 'not linear and dependent on the metal, so calibrate' }],
+      ],
     }),
     note({
       de: [
         'Poti: $U_a = U_e·x$ gilt nur, wenn $R_m$ viel größer ist als $R$.',
+        'Spule mit Kern: berührungslos, aber nicht linear. Zwei Spulen und die Differenz helfen.',
         'LVDT: Kern in der Mitte heißt $U_a = 0$. Die Amplitude zeigt den Abstand, die Phase die Seite.',
-        'Induktive Sensoren messen berührungslos. Nichts reibt, nichts nutzt sich ab.',
       ],
       en: [
         'Pot: $U_a = U_e·x$ only holds if $R_m$ is much larger than $R$.',
+        'Coil with core: no contact, but not linear. Two coils and their difference help.',
         'LVDT: core in the centre means $U_a = 0$. The amplitude shows the distance, the phase shows the side.',
-        'Inductive sensors measure without contact. Nothing rubs, nothing wears out.',
       ],
     }),
     quiz([
@@ -343,6 +529,14 @@ export default {
           de: 'Nenner: $1 + 0,5·0,5·[[10|40]] = 1,0625$. Also $U_a = 5/1,0625$ V.',
           en: 'Denominator: $1 + 0.5·0.5·[[10|40]] = 1.0625$. So $U_a = 5/1.0625$ V.',
         },
+      },
+      {
+        q: {
+          de: 'Ein LVDT liefert 0,4 V Amplitude pro Millimeter. Du misst 2,8 V. Wie weit ist der Kern von der Mitte weg?',
+          en: 'An LVDT delivers an amplitude of 0.4 V per millimetre. You measure 2.8 V. How far is the core from the centre?',
+        },
+        answer: 7, unit: 'mm', decimals: 0,
+        why: { de: '$2,8/0,4 = 7$ mm. Die Seite verrät erst die Phase.', en: '$2.8/0.4 = 7$ mm. Only the phase reveals the side.' },
       },
       {
         q: {

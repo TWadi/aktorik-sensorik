@@ -139,3 +139,16 @@ test('light barrier: beam cover and length from the dark time', () => {
   near(blockedLength(0.25, 0.4), 0.1, 1e-12); // quiz: 10 cm
   near(blockedLength(0.2, 0.4), 0.08, 1e-12);
 });
+
+test('texts on the sheet: exponent at room temperature, ln step, phototransistor, barrier', () => {
+  near(Math.log(5001), 8.517, 1e-4);
+  near(8.517 * 0.02585, 0.2202, 1e-3);
+  assert.equal(50e-6 / 10e-9 + 1, 5001);
+  assert.equal(round(Math.exp(3.868), 1), 47.8);
+  assert.equal(round(10 * (47.8 - 1), 0), 468); // nA, "about 0.47 µA"
+  near(200 * 0.5e-6, 0.1e-3, 1e-12); // phototransistor: gain 200, 0.5 µA -> 0.1 mA
+  near(blockedLength(0.25, 0.6), 0.15, 1e-12); // number example
+  near(photodiodePoint(photoCurrent(1000), 10e3, 5).UR, 1, 1e-3); // try-it: 1000 lx gives 1 V
+  assert.equal(photodiodePoint(photoCurrent(1000), 100e3, 5).saturated, true); // try-it: 100 kΩ
+  assert.equal(photodiodePoint(photoCurrent(1000), 47e3, 5).saturated, false);
+});

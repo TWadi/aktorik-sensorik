@@ -60,3 +60,43 @@ export function transitTimes(L, c, v, alpha) {
 
 /** Flow speed from both transit times: v = L/(2·cos α)·(1/T1 − 1/T2). The speed of sound drops out. */
 export const transitSpeed = (L, alpha, T1, T2) => (L / (2 * Math.cos(alpha))) * (1 / T1 - 1 / T2);
+
+/**
+ * Ultrasonic pulses for the drawing only: both pulses need `base` seconds without flow, and the
+ * tiny influence of the flow is enlarged by `factor` so that the eye can see it.
+ * `factor`·|v·cos α|/c must stay below 1.
+ * @returns {{t1: number, t2: number}} seconds on the screen
+ */
+export function exaggeratedTimes(c, v, alpha, factor, base) {
+  const part = (factor * v * Math.cos(alpha)) / c;
+  return { t1: base / (1 + part), t2: base / (1 - part) };
+}
+
+/**
+ * Travel times along a pipe with changing width. `relSpeed(x)` is the local speed relative to the
+ * inlet speed. Particles released in equal time steps then get the right spacing by continuity.
+ * @returns {{length: number, times: number[]}} time (in lengths of inlet flow) at n + 1 even positions
+ */
+export function travelTable(relSpeed, length, n = 200) {
+  const dx = length / n;
+  const times = [0];
+  for (let k = 0; k < n; k++) times.push(times[k] + dx / relSpeed((k + 0.5) * dx));
+  return { length, times };
+}
+
+/** Total travel time of a table made by `travelTable`. */
+export const travelTotal = (table) => table.times[table.times.length - 1];
+
+/** Position (0 … length) that a particle has reached after the travel time tau. */
+export function positionAfter(table, tau) {
+  const { times, length } = table;
+  const n = times.length - 1;
+  if (!(tau > 0)) return 0;
+  if (tau >= times[n]) return length;
+  let lo = 0, hi = n;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] <= tau) lo = mid; else hi = mid;
+  }
+  return ((lo + (tau - times[lo]) / (times[hi] - times[lo])) * length) / n;
+}

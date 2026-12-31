@@ -64,3 +64,8 @@ export const thermoVoltage = (Tm, Tv, alpha = SEEBECK_K) => alpha * (Tm - Tv);
  * Without compensation it only knows the difference U/α; with compensation it adds T_V.
  */
 export const thermoReading = (U, Tv, compensate, alpha = SEEBECK_K) => U / alpha + (compensate ? Tv : 0);
+
+// ---------------------------------------------------------------- humidity
+
+/** Relative humidity in %: water content f over the largest possible content fMax (both in g/m³). */
+export const relativeHumidity = (f, fMax) => (f / fMax) * 100;

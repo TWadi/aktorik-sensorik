@@ -4,7 +4,7 @@ import {
   KELVIN_OFFSET, PT100, NTC_10K, SEEBECK_K, toKelvin,
   ptResistance, ptTemperature, ptSensitivity, ptRelSensitivity, sensorVoltage, selfHeatingPower, leadError,
   ntcResistance, ntcRelSensitivity, ntcSensitivity, ntcTemperature,
-  thermoVoltage, thermoReading,
+  thermoVoltage, thermoReading, relativeHumidity,
 } from '../js/physics/thermal.js';
 
 const near = (a, b, rel = 1e-3) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel + 1e-12, `${a} is not close to ${b}`);
@@ -98,4 +98,24 @@ test('reference junction: without it the display is wrong by T_V', () => {
   near(thermoReading(U, 25, true), 300, 1e-9);
   near(thermoReading(8.2e-3, 20, true), 220, 1e-9); // quiz
   near(thermoReading(thermoVoltage(500, 0), 0, false), 500, 1e-9); // ice-point reference needs no correction
+});
+
+test('texts on the sheet: NTC step by step, current error, display errors', () => {
+  assert.equal(toKelvin(50), 323.15);
+  assert.equal(round(1 / 323.15, 7), 0.0030945);
+  assert.equal(round(1 / 298.15, 7), 0.003354);
+  assert.equal(round(3950 * -0.0002595, 3), -1.025);
+  assert.equal(round(Math.exp(-1.025), 3), 0.359);
+  assert.equal(round(ptResistance(-50), 1), 80.7);
+  assert.equal(round(selfHeatingPower(ptResistance(100), 10e-3) * 1000, 1), 13.9);
+  assert.equal(round(ptResistance(0) + ptSensitivity(), 3), 100.385);
+  near(thermoVoltage(500, 25), 19.475e-3, 1e-9); // try-it: 19.48 mV
+  near(thermoReading(thermoVoltage(500, 25), 25, false), 475, 1e-9);
+  near(thermoReading(thermoVoltage(500, 50), 50, false), 450, 1e-9);
+});
+
+test('relative humidity: 58 % at 20 °C, 33 % at 30 °C with the same water', () => {
+  near(relativeHumidity(10, 17.3), 57.8, 1e-3);
+  assert.equal(round(relativeHumidity(10, 17.3), 0), 58);
+  assert.equal(round(relativeHumidity(10, 30.4), 0), 33);
 });
